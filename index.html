@@ -1,0 +1,1135 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Group Shuffle</title>
+<meta property="og:type" content="website">
+<meta property="og:title" content="Group Shuffle">
+<meta property="og:description" content="Shuffle a class list into fair groups, with seating rules, colours and shapes, ready for the projector. Free, no login.">
+<meta property="og:url" content="https://jayamohanj-cmd.github.io/Group-Shuffle/">
+<meta property="og:image" content="https://jayamohanj-cmd.github.io/Group-Shuffle/og.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="description" content="Paste a class list, choose a group size, shuffle, then drag names to fine-tune. Runs in the browser; nothing leaves this computer.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Kalam:wght@400;700&family=Patrick+Hand&family=Permanent+Marker&display=swap" rel="stylesheet">
+<style>
+/* ---------- tokens (default look: craft sticks) ---------- */
+:root{
+  --warn:#b3261e; --ground:#e9ece7; --panel:#ffffff; --panel-2:#f3f5f1; --ink:#1b1f1c; --ink-2:#5b625d;
+  --edge:#dde1dc; --btn:#1b1f1c; --btn-ink:#ffffff; --focus:#2b55a8;
+  --ui:"Atkinson Hyperlegible", system-ui, sans-serif;
+  --hand:"Permanent Marker", "Segoe Print", cursive;
+  --name-size:24px; --r:999px;
+  --tray-fill:#e6cd9e; --tray-text:#1d1a14;
+  --ease:cubic-bezier(.2,.7,.2,1);
+}
+body[data-skin="board"]{
+  --ground:#dfe3e6; --panel:#ffffff; --panel-2:#eef1f3; --ink:#1a1d21; --ink-2:#555c64;
+  --edge:#cfd5da; --btn:#1a1d21; --hand:"Patrick Hand", "Segoe Print", cursive; --name-size:28px;
+  --tray-fill:#ffffff; --tray-text:#1a1d21;
+}
+body[data-skin="chalk"]{
+  --warn:#ffb4ab; --ground:#263c31; --panel:#2e4639; --panel-2:#35503f; --ink:#eef2ea; --ink-2:#b9c6bb;
+  --edge:#486352; --btn:#eef2ea; --btn-ink:#1f3127; --focus:#ffe27a;
+  --hand:"Kalam", "Segoe Print", cursive; --name-size:26px;
+  --tray-fill:#fbfaf4; --tray-text:#1c1c1c;
+}
+
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--ground); color:var(--ink); font:16px/1.5 var(--ui); min-height:100vh;
+  transition:background-color .3s;}
+button,input,select,textarea{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--focus); outline-offset:2px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+
+/* ---------- shell ---------- */
+.top{display:flex;align-items:center;gap:16px;padding:14px 24px}
+.top h1{margin:0;font:700 22px/1.1 var(--ui);letter-spacing:-.01em;display:flex;align-items:center;gap:10px}
+.mark{width:30px;height:30px;flex:none}
+.home{display:flex;align-items:center;gap:10px;color:inherit;text-decoration:none;border-radius:10px;padding:4px 8px 4px 4px;margin:-4px 0 -4px -4px;transition:background-color .15s}
+.home:hover{background:var(--panel)}
+.home:hover .mark{transform:rotate(-8deg)}
+.home .mark{transition:transform .2s var(--ease)}
+.top .spacer{flex:1}
+.looks{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.looks button{border:0;background:var(--panel-2);border-radius:12px;padding:10px 4px;font:700 15px/1.2 var(--ui);cursor:pointer}
+.looks button[aria-pressed="true"]{background:var(--btn);color:var(--btn-ink)}
+
+.app{display:grid;grid-template-columns:320px 1fr;gap:24px;padding:0 24px 24px;align-items:start}
+aside{background:var(--panel);transition:opacity .2s;border-radius:18px;padding:20px;position:sticky;top:16px;
+  max-height:calc(100vh - 32px);overflow:auto}
+aside h2{font:700 15px/1.3 var(--ui);margin:0 0 8px;color:var(--ink-2)}
+aside section+section{margin-top:22px}
+.row{display:flex;gap:8px;align-items:center}
+select,textarea,input.text{background:var(--panel-2);border:1px solid var(--edge);border-radius:10px;padding:8px 10px;width:100%}
+textarea{min-height:220px;resize:vertical;line-height:1.45}
+.btn{border:0;border-radius:999px;padding:8px 14px;cursor:pointer;background:var(--panel-2);display:inline-flex;align-items:center;gap:6px;white-space:nowrap;
+  transition:transform .12s var(--ease), background-color .15s}
+.btn:hover{background:var(--edge)}
+.btn:active{transform:scale(.96)}
+.btn.primary{background:var(--btn);color:var(--btn-ink);font-weight:700}
+.btn.primary:hover{filter:brightness(1.25)}
+.btn.big{width:100%;justify-content:center;padding:14px;font-size:18px}
+.btn.danger{background:#b3261e;color:#fff}
+.btn svg{width:18px;height:18px}
+.hint{font-size:14px;color:var(--ink-2);margin:6px 0 0}
+/* class settings fold away under the daily controls */
+.more{margin-top:22px}
+.more>summary{list-style:none;cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:10px;
+  padding:10px 14px;border-radius:12px;background:var(--panel-2);font:700 16px/1.3 var(--ui)}
+.more>summary::-webkit-details-marker{display:none}
+.more>summary small{display:block;font:400 13px/1.35 var(--ui);color:var(--ink-2)}
+.more>summary::after{content:"";flex:none;width:9px;height:9px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;rotate:45deg;translate:0 -3px;transition:rotate .15s}
+.more[open]>summary::after{rotate:225deg;translate:0 3px}
+.more>section{margin-top:22px}
+/* paste preview */
+.preview{margin-top:10px}
+.preview .found{margin:0 0 6px;font-size:15px}
+.preview .roster{max-height:200px;overflow:auto;padding:2px}
+.preview .left button{background:transparent;color:var(--ink-2);box-shadow:inset 0 0 0 1px var(--edge);text-decoration:line-through}
+
+/* roster chips */
+.roster{display:flex;flex-wrap:wrap;gap:6px;margin:0;padding:0;list-style:none}
+.roster button{border:0;background:var(--panel-2);border-radius:999px;padding:4px 11px;font-size:15px;cursor:pointer}
+.roster button[aria-pressed="true"]{text-decoration:line-through;color:var(--ink-2);background:transparent;box-shadow:inset 0 0 0 1px var(--edge)}
+.count{font-variant-numeric:tabular-nums}
+
+/* size picker */
+.stepper{display:grid;grid-template-columns:56px 1fr 56px;gap:6px;align-items:center}
+.stepper button{border:0;background:var(--panel-2);border-radius:14px;height:56px;font:700 28px/1 var(--ui);cursor:pointer;transition:transform .12s var(--ease)}
+.stepper button:hover{background:var(--edge)}
+.stepper button:active{transform:scale(.92)}
+.stepper button:disabled{opacity:.35;cursor:default;transform:none}
+.stepper .num{width:100%;min-width:0;text-align:center;font:700 36px/1 var(--ui);font-variant-numeric:tabular-nums;border:0;background:transparent;border-radius:12px;padding:8px 0;-moz-appearance:textfield}
+.stepper .num::-webkit-inner-spin-button,.stepper .num::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
+.stepper .num:hover{background:var(--panel-2)}
+.fit{margin-top:12px;background:var(--panel-2);border-radius:12px;padding:10px 12px;font-size:15px}
+.fit.short{box-shadow:inset 4px 0 0 #c8372d}
+.fit .btn{margin-top:8px;background:var(--btn);color:var(--btn-ink)}
+.sizes{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
+.sizes button{border:0;background:var(--panel-2);border-radius:12px;padding:10px 0;font:700 20px/1 var(--ui);cursor:pointer;transition:transform .12s var(--ease)}
+.sizes button:active{transform:scale(.94)}
+.sizes button[aria-checked="true"]{background:var(--btn);color:var(--btn-ink)}
+.sizes.modes{grid-template-columns:repeat(3,1fr)}
+.sizes.modes button{font:700 15px/1.2 var(--ui);padding:10px 4px}
+
+/* ---------- canvas ---------- */
+main{min-width:0}
+.bar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:16px}
+.bar h2{margin:0;font:700 30px/1.2 var(--ui);letter-spacing:-.015em}
+.bar .note{color:var(--ink-2);font-size:17px}
+.bar .spacer{flex:1}
+.groups{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:18px;align-items:start}
+.app.closed .groups{grid-template-columns:repeat(auto-fill,minmax(280px,1fr))}
+.group{position:relative;border-radius:18px;background:var(--panel);padding:14px;transition:box-shadow .15s}
+.group header{display:flex;align-items:center;gap:8px;margin-bottom:10px}
+.gdot{width:18px;height:18px;border-radius:50%;background:var(--fill);flex:none}
+/* every group has a shape as well as a colour, for colour-blind students and faded projectors */
+.gshape{width:24px;height:24px;flex:none;fill:var(--fill);stroke:var(--line);stroke-width:1.5;stroke-linejoin:round;overflow:visible;
+  -webkit-print-color-adjust:exact;print-color-adjust:exact}
+body[data-skin="board"] .gshape{width:30px;height:30px;stroke:#1a1d21}
+body[data-skin="chalk"] .gshape{width:28px;height:28px;fill:var(--line);stroke:none}
+body.present .gshape{width:calc(var(--name-size) * .9);height:calc(var(--name-size) * .9)}
+/* seating rules: teacher only */
+.rules{list-style:none;margin:0 0 10px;padding:0;display:flex;flex-direction:column;gap:6px}
+.rules li{display:flex;align-items:center;gap:8px;background:var(--panel-2);border-radius:12px;padding:6px 4px 6px 12px;font-size:15px;line-height:1.3}
+.rules li > span:first-child{flex:1;min-width:0}
+.rules .rtype{font-size:14px;font-weight:700;white-space:nowrap}
+.rules li.apart{box-shadow:inset 4px 0 0 #c8372d}
+.rules li.together{box-shadow:inset 4px 0 0 #23794b}
+.rules em{font-style:normal;color:var(--warn)}
+.ruleadd{display:grid;gap:8px}
+.ruleadd .row .btn{flex:1;justify-content:center}
+.filerow .btn{flex:1;justify-content:center}
+.gname{flex:1;min-width:0;border:0;background:transparent;font:700 24px/1.2 var(--ui);padding:2px 4px;border-radius:6px;letter-spacing:-.01em}
+.gname:hover{background:var(--panel-2)}
+.gcount{font-size:16px;color:var(--ink-2);font-variant-numeric:tabular-nums}
+.icon{border:0;background:transparent;border-radius:8px;width:32px;height:32px;display:grid;place-items:center;cursor:pointer;color:var(--ink-2)}
+.icon:hover{background:var(--panel-2);color:var(--ink)}
+.icon svg{width:18px;height:18px}
+.icon[aria-pressed="true"]{color:var(--ink);background:var(--panel-2)}
+.group.locked{box-shadow:inset 0 0 0 2px var(--ink-2)}
+.drop{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px;min-height:44px}
+.drop:empty::after{content:"Drag names here";display:grid;place-items:center;height:60px;border:2px dashed var(--edge);border-radius:14px;color:var(--ink-2);font-size:15px}
+.group.over{box-shadow:inset 0 0 0 3px var(--focus)}
+/* moving by click: pick a name, then click any group. The "Move here" button stays for keyboard users only. */
+.movehere{display:none;margin-top:10px;width:100%;justify-content:center}
+body.picking .movehere{display:flex;position:absolute;width:1px;height:1px;padding:0;margin:0;overflow:hidden;clip:rect(0 0 0 0)}
+body.picking .movehere:focus{position:static;width:100%;height:auto;padding:8px 14px;margin-top:10px;clip:auto}
+body.picking .group{cursor:pointer}
+body.picking main .group:hover{box-shadow:inset 0 0 0 3px var(--focus)}
+.addgroup{border:2px dashed var(--edge);background:transparent;border-radius:18px;min-height:120px;cursor:pointer;color:var(--ink-2);font-size:16px;display:flex;align-items:center;justify-content:center;gap:8px}
+.addgroup:hover{color:var(--ink);border-color:var(--ink-2)}
+.tray{margin-bottom:16px}
+.tray .drop{flex-direction:row;flex-wrap:wrap}
+.tray .m{--fill:var(--tray-fill);--text:var(--tray-text);--line:#c9b07c}
+
+/* ---------- a name ---------- */
+.m{position:relative;user-select:none;touch-action:manipulation;-webkit-touch-callout:none;cursor:grab;background:var(--fill);color:var(--text);
+  font:var(--name-size)/1.15 var(--hand);transition:transform .15s var(--ease), opacity .15s}
+.m:hover{transform:translateY(-2px)}
+.m.lifted{opacity:.25}
+.m.armed{transform:scale(1.05)}
+.m.picked{outline:3px solid var(--focus);outline-offset:3px}
+.ph{border-radius:14px;background:var(--panel-2);border:2px dashed var(--ink-2)}
+.ghost{position:fixed;left:0;top:0;z-index:50;pointer-events:none;margin:0;
+  box-shadow:0 14px 30px rgba(0,0,0,.25);cursor:grabbing}
+
+/* look 1: craft sticks */
+body[data-skin="sticks"] .m{min-height:54px;border-radius:27px;padding:4px 24px;display:flex;align-items:center;letter-spacing:.01em}
+body[data-skin="sticks"] .ph{height:54px;border-radius:27px}
+body[data-skin="sticks"] .tray .m{padding:0 18px}
+
+/* look 2: whiteboard + sticky notes */
+body[data-skin="board"] main{background:#fbfcfc;border:10px solid #c3c9ce;border-radius:8px;padding:18px}
+body[data-skin="board"] .group{background:transparent;border:3px solid var(--line);
+  border-radius:255px 18px 225px 18px/18px 225px 18px 255px;padding:16px}
+body[data-skin="board"] .gname{font:400 32px/1 var(--hand);color:var(--line)}
+body[data-skin="board"] .gdot{display:none}
+body[data-skin="board"] .drop{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:10px}
+body[data-skin="board"] .tray .drop{display:flex}
+body[data-skin="board"] .m{min-height:88px;padding:10px 10px 12px;display:flex;align-items:flex-end;border-radius:2px;rotate:-1.2deg}
+body[data-skin="board"] .m:nth-child(3n+2){rotate:1.1deg}
+body[data-skin="board"] .m:nth-child(3n){rotate:-.4deg}
+body[data-skin="board"] .tray .m{min-height:0;min-width:104px;border:2px solid var(--edge)}
+body[data-skin="board"] .ph{min-height:78px;border-radius:2px}
+body[data-skin="board"] .bar h2{font:400 32px/1 var(--hand)}
+body[data-skin="board"] .addgroup{border-radius:255px 18px 225px 18px/18px 225px 18px 255px}
+
+/* look 3: chalkboard + index cards */
+body[data-skin="chalk"] .group{background:transparent;border:2px solid rgba(238,242,234,.5);
+  border-radius:225px 14px 255px 14px/14px 255px 14px 225px}
+body[data-skin="chalk"] .gname{font:700 30px/1 var(--hand);color:var(--line)}
+body[data-skin="chalk"] .gname:hover{background:rgba(255,255,255,.06)}
+body[data-skin="chalk"] .gdot{display:none}
+body[data-skin="chalk"] .rules li.apart{box-shadow:inset 4px 0 0 #ff8a80}
+body[data-skin="chalk"] .rules li.together{box-shadow:inset 4px 0 0 #a8e6a1}
+body[data-skin="chalk"] .m{--fill:#fbfaf4;--text:#1c1c1c;border-top:6px solid var(--line);border-radius:3px;padding:8px 14px 10px;font-weight:700}
+body[data-skin="chalk"] .tray .m{border-top-color:#c9c3b0}
+body[data-skin="chalk"] .ph{height:48px;border-radius:3px;background:transparent;border-color:rgba(238,242,234,.5)}
+body[data-skin="chalk"] .bar h2{font:700 30px/1 var(--hand)}
+body[data-skin="chalk"] .drop:empty::after{border-color:rgba(238,242,234,.35)}
+body[data-skin="chalk"] .addgroup{border-color:rgba(238,242,234,.35)}
+
+.app.closed{grid-template-columns:1fr}
+.app.closed aside{display:none}
+.app.closed .addgroup{display:none}
+.icon{transition:opacity .15s}
+@media (hover:hover){
+  .group .icon.lock[aria-pressed="false"]{opacity:0}
+  .group:hover .icon.lock, .group:focus-within .icon.lock{opacity:1}
+}
+.btn:disabled{opacity:.4;cursor:default;transform:none}
+.setup[aria-expanded="true"]{background:var(--btn);color:var(--btn-ink)}
+
+/* ---------- present mode ---------- */
+body.present .top, body.present aside, body.present .tools{display:none}
+body.present .app{grid-template-columns:1fr;padding:24px}
+body.present{--name-size:28px}
+body.present .groups{gap:20px}
+body.present .gname{font-size:calc(var(--name-size) * .85)}
+body.present .m{white-space:nowrap}
+body.present[data-skin="sticks"] .m{min-height:calc(var(--name-size) * 2.1);border-radius:999px}
+body.present[data-skin="board"] .drop{grid-template-columns:minmax(0,1fr)}
+body.present .m{min-width:0;overflow:hidden}
+body.present[data-skin="board"] .m{min-height:calc(var(--name-size) * 2.1)}
+body.present .icon.lock, body.present .icon.del, body.present .addgroup{display:none}
+.exit{display:none}
+body.present .exit{display:inline-flex}
+
+/* toast */
+.toast{position:fixed;left:50%;bottom:24px;translate:-50% 20px;opacity:0;background:var(--btn);color:var(--btn-ink);
+  padding:10px 18px;border-radius:999px;transition:opacity .2s, translate .2s var(--ease);pointer-events:none;z-index:60}
+.toast.show{opacity:1;translate:-50% 0}
+
+/* ---------- phone ---------- */
+@media (max-width: 860px){
+  .app{grid-template-columns:1fr;padding:0 16px 16px;gap:16px}
+  aside{position:static;max-height:none}
+  .top{padding:12px 16px;flex-wrap:wrap}
+  body[data-skin="board"] main{border-width:6px;padding:12px}
+  .groups{grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+  body{--name-size:16px}
+  body[data-skin="board"]{--name-size:19px}
+  .group{padding:10px}
+  .gname{font-size:16px;padding:2px}
+  body[data-skin="board"] .gname, body[data-skin="chalk"] .gname{font-size:21px}
+  .gdot{display:none}
+  .gshape, body[data-skin="board"] .gshape, body[data-skin="chalk"] .gshape{width:18px;height:18px}
+  .icon{width:28px;height:28px}
+  body[data-skin="sticks"] .m{min-height:40px;padding:6px 14px;border-radius:20px}
+  body[data-skin="board"] .drop{grid-template-columns:1fr}
+  body[data-skin="board"] .m{min-height:56px}
+  .bar h2{font-size:21px}
+}
+
+@media (prefers-reduced-motion: reduce){
+  *{transition:none!important;animation:none!important}
+}
+@media print{
+  .top, aside, .tools, .addgroup, .icon, .toast, #undo, #reshuffle2, .exit, .movehere{display:none!important}
+  body{background:#fff}
+  .app{display:block;padding:0}
+  .group{break-inside:avoid}
+  .m{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+}
+</style>
+</head>
+<body data-skin="sticks">
+
+<header class="top">
+  <h1>
+    <a class="home" href="index.html" title="Back to the start screen">
+    <svg class="mark" viewBox="0 0 32 32" aria-hidden="true">
+      <rect x="3" y="6" width="26" height="6" rx="3" fill="#c8372d"/>
+      <rect x="3" y="13" width="26" height="6" rx="3" fill="#2b55a8"/>
+      <rect x="3" y="20" width="26" height="6" rx="3" fill="#f3c32c"/>
+    </svg>
+    <span>Group Shuffle</span>
+    <span class="sr"> (back to the start screen)</span>
+    </a>
+  </h1>
+</header>
+
+<div class="app">
+  <aside id="aside" aria-label="Class setup">
+    <section>
+      <h2><label for="classSel">Class</label></h2>
+      <div class="row">
+        <select id="classSel"></select>
+        <button class="btn" id="newClass" title="New class">New</button>
+      </div>
+    </section>
+
+    <section>
+      <h2 id="gcLbl">How many groups?</h2>
+      <div class="stepper" role="group" aria-labelledby="gcLbl">
+        <button data-k="count" data-d="-1" aria-label="Fewer groups">&minus;</button>
+        <input class="num" id="gcOut" type="number" inputmode="numeric" min="1" aria-labelledby="gcLbl">
+        <button data-k="count" data-d="1" aria-label="More groups">+</button>
+      </div>
+      <h2 id="gsLbl" style="margin-top:16px">Students per group, at most</h2>
+      <div class="stepper" role="group" aria-labelledby="gsLbl">
+        <button data-k="size" data-d="-1" aria-label="Fewer students per group">&minus;</button>
+        <input class="num" id="gsOut" type="number" inputmode="numeric" min="1" max="12" aria-labelledby="gsLbl">
+        <button data-k="size" data-d="1" aria-label="More students per group">+</button>
+      </div>
+      <div class="fit" id="fit"></div>
+    </section>
+
+    <section>
+      <button class="btn primary big" id="make">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 3h5v5"/><path d="M4 20 21 3"/><path d="M21 16v5h-5"/><path d="m15 15 6 6"/><path d="M4 4l5 5"/></svg>
+        <span id="makeLabel">Make groups</span>
+      </button>
+    </section>
+
+    <section id="namesSec">
+      <div class="row" style="justify-content:space-between">
+        <h2 id="namesHead">Names</h2>
+        <button class="btn" id="editNames">Edit list</button>
+      </div>
+      <div id="namesView">
+        <ul class="roster" id="roster"></ul>
+        <p class="hint">Tap a name to mark them absent. Tap again when they arrive and they join the smallest group.</p>
+      </div>
+      <div id="namesEdit" hidden>
+        <label class="sr" for="namesBox">Student names</label>
+        <textarea id="namesBox" placeholder="Paste names here, one per line. Lists copied from PowerSchool or a spreadsheet work too."></textarea>
+        <div class="preview" id="preview" aria-live="polite"></div>
+        <div class="row" style="margin-top:8px;flex-wrap:wrap">
+          <button class="btn primary" id="saveNames">Save names</button>
+          <button class="btn" id="cancelNames">Cancel</button>
+          <button class="btn" id="swapNames" title="For lists like “Huang Ethan”">Surname first? Swap</button>
+        </div>
+      </div>
+    </section>
+
+    <details class="more" id="more">
+      <summary><span>Class settings<small>Rename, save to file, seating rules, look</small></span></summary>
+      <section>
+        <h2>This class</h2>
+        <div class="row">
+          <button class="btn" id="renameClass">Rename</button>
+          <button class="btn" id="delClass">Delete</button>
+        </div>
+        <div class="row filerow" style="margin-top:8px">
+          <button class="btn" id="saveFile">Save to file</button>
+          <button class="btn" id="openFile">Open file</button>
+          <input type="file" id="fileIn" accept=".json,application/json" hidden>
+        </div>
+        <p class="hint">Classes stay in this browser only. Save to a file to move them to another computer.</p>
+      </section>
+      <section id="rulesSec">
+        <h2 id="rulesHead">Seating rules</h2>
+        <p class="hint" style="margin-top:0">Only you see these. They never appear on the projector, in Copy or on the printout.</p>
+        <ul class="rules" id="rules"></ul>
+        <div class="ruleadd">
+          <select id="ruleA" aria-label="First student"></select>
+          <select id="ruleB" aria-label="Second student"></select>
+          <div class="row">
+            <button class="btn" data-rule="apart">Keep apart</button>
+            <button class="btn" data-rule="together">Keep together</button>
+          </div>
+        </div>
+      </section>
+
+      <section>
+        <h2 id="showLbl">Show names as</h2>
+        <div class="sizes modes" role="radiogroup" aria-labelledby="showLbl" id="modes"></div>
+      </section>
+
+      <section>
+        <h2 id="lookLbl">Look</h2>
+        <div class="looks" role="group" aria-labelledby="lookLbl">
+          <button data-skin="sticks">Craft sticks</button>
+          <button data-skin="board">Whiteboard</button>
+          <button data-skin="chalk">Chalkboard</button>
+        </div>
+        <h2 id="gnLbl" style="margin-top:16px">Call groups by</h2>
+        <div class="sizes modes" role="radiogroup" aria-labelledby="gnLbl" id="gnames" style="grid-template-columns:repeat(2,1fr)"></div>
+      </section>
+    </details>
+  </aside>
+
+  <main id="main">
+    <div class="bar">
+      <h2 id="title">Groups</h2>
+      <span class="note" id="note"></span>
+      <div class="spacer"></div>
+      <div class="row tools">
+        <button class="btn setup" id="setup" aria-controls="aside" aria-expanded="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg>Class setup</button>
+        <button class="btn" id="present"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M3 9V4h5M21 9V4h-5M3 15v5h5M21 15v5h-5"/></svg>Present</button>
+        <button class="btn" id="copy"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"/></svg>Copy</button>
+        <button class="btn" id="print"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 9V3h12v6"/><rect x="3" y="9" width="18" height="8" rx="2"/><path d="M6 14h12v7H6z"/></svg>Print</button>
+      </div>
+      <button class="btn" id="undo" disabled title="Undo (Ctrl+Z)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/></svg>Undo</button>
+      <button class="btn primary" id="reshuffle2">Shuffle</button>
+      <button class="btn exit" id="exitPresent">Exit</button>
+    </div>
+    <section class="tray" id="trayWrap" hidden>
+      <div class="group" style="background:transparent;padding:0;box-shadow:none;border:0">
+        <header><span class="gname" style="flex:none" id="trayTitle">Not in a group</span><span class="gcount" id="trayCount"></span></header>
+        <ul class="drop" data-gid="tray" id="tray" aria-label="Students not in a group"></ul>
+      </div>
+    </section>
+    <div class="groups" id="groups"></div>
+  </main>
+</div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+(() => {
+const KEY = 'group-shuffle-v1';
+const SAMPLE = ["Aiden Lin","Mei Chen","Sofia Park","Ethan Huang","Chloe Wang","Lucas Tsai","Ava Kuo","Noah Liu",
+  "Isabella Ho","Ryan Chang","Emma Lee","Kai Yamamoto","Olivia Hsu","Daniel Wu","Grace Kim","Leo Martin",
+  "Hana Sato","Jayden Chiu","Zoe Fischer","Max Lai","Priya Nair","Tom Yeh","Lily Cheng","Ethan Cho"];
+
+const SKINS = { /* [fill, text, line, colour name] */
+  sticks: [['#c8372d','#fff','#c8372d','Red'],['#2b55a8','#fff','#2b55a8','Blue'],['#23794b','#fff','#23794b','Green'],['#f3c32c','#1d1a14','#b98d00','Yellow'],
+           ['#ea7426','#1d1a14','#ea7426','Orange'],['#e2669a','#1d1a14','#e2669a','Pink'],['#16807f','#fff','#16807f','Teal'],['#9cc23a','#1d1a14','#6f8f1c','Lime']],
+  board:  [['#ffe36e','#1a1d21','#c62828','Yellow'],['#a8d8ff','#1a1d21','#1f4fbf','Blue'],['#bfe88f','#1a1d21','#1d7d3e','Green'],['#ffadc9','#1a1d21','#1a1d21','Pink'],
+           ['#ffc078','#1a1d21','#c62828','Orange'],['#9ff0dc','#1a1d21','#1f4fbf','Mint'],['#ff9d8f','#1a1d21','#1d7d3e','Coral'],['#e3f37a','#1a1d21','#1a1d21','Lime']],
+  chalk:  [['#fbfaf4','#1c1c1c','#ff8a80','Red'],['#fbfaf4','#1c1c1c','#8fc3ff','Blue'],['#fbfaf4','#1c1c1c','#a8e6a1','Green'],['#fbfaf4','#1c1c1c','#ffe27a','Yellow'],
+           ['#fbfaf4','#1c1c1c','#ffb870','Orange'],['#fbfaf4','#1c1c1c','#ffa6cf','Pink'],['#fbfaf4','#1c1c1c','#7fe0d4','Teal'],['#fbfaf4','#1c1c1c','#e4e4e4','White']]
+};
+const $ = s => document.querySelector(s);
+const uid = () => Math.random().toString(36).slice(2, 9);
+const today = () => new Date().toLocaleDateString('en-CA');   // local YYYY-MM-DD
+const SHAPES = ['<circle cx="12" cy="12" r="10"/>', '<path d="M12 2 23 21H1z"/>', '<rect x="3" y="3" width="18" height="18" rx="2"/>', '<path d="M12 1 23 12 12 23 1 12z"/>',
+  '<path d="M12 1.5l3.1 6.6 7.2.9-5.3 5 1.4 7.1L12 17.6 5.6 21.1 7 14l-5.3-5 7.2-.9z"/>', '<path d="M8 2h8v6h6v8h-6v6H8v-6H2V8h6z"/>', '<path d="M6.5 2.5h11L23 12l-5.5 9.5h-11L1 12z"/>', '<path d="M12 21.5 2.6 12.4A5.6 5.6 0 0 1 12 5a5.6 5.6 0 0 1 9.4 7.4z"/>'];
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+/* ---------- state ---------- */
+function newClass(name, names = []) {
+  return { id: uid(), name, roster: names.map(n => ({ id: uid(), name: n, absent: false })),
+           size: 4, count: Math.max(1, Math.ceil(names.length / 4)), groups: [], repeats: null, rules: [], past: [] };
+}
+/* make a saved or opened class safe and complete (ids end up in HTML attributes, so keep them plain) */
+const cleanId = v => String(v == null ? '' : v).replace(/[^\w-]/g, '').slice(0, 40);
+function fixClass(c) {
+  c.id = cleanId(c.id) || uid();
+  c.name = typeof c.name === 'string' ? c.name : 'Class';
+  c.roster = (Array.isArray(c.roster) ? c.roster : []).filter(x => x && typeof x.name === 'string' && /\p{L}/u.test(x.name) && cleanId(x.id))
+    .map(x => ({ id: cleanId(x.id), name: x.name, absent: !!x.absent }));
+  c.groups = (Array.isArray(c.groups) ? c.groups : []).filter(g => g && cleanId(g.id) && Array.isArray(g.members))
+    .map(g => ({ id: cleanId(g.id), name: typeof g.name === 'string' ? g.name : '', locked: !!g.locked, members: g.members.map(cleanId) }));
+  c.size = Math.min(12, Math.max(1, Math.round(+c.size) || 4));
+  if (!(+c.count >= 1)) c.count = Math.max(1, c.groups.length || Math.ceil(c.roster.filter(x => !x.absent).length / c.size));
+  c.rules = (Array.isArray(c.rules) ? c.rules : []).filter(r => r && (r.type === 'apart' || r.type === 'together'))
+    .map(r => ({ a: cleanId(r.a), b: cleanId(r.b), type: r.type }));
+  c.past = (Array.isArray(c.past) ? c.past : []).filter(x => x && Array.isArray(x.groups)).slice(0, 5)
+    .map(x => ({ day: String(x.day || ''), groups: x.groups.filter(Array.isArray).map(g => g.map(cleanId)) }));
+  if (c.repeats === undefined) c.repeats = null;
+  return c;
+}
+function load() { try { const s = JSON.parse(localStorage.getItem(KEY)); return s && s.classes && s.classes.length ? s : null; } catch (e) { return null; } }
+function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }
+let S = load();
+let firstVisit = false;
+if (S) S.classes.forEach(fixClass);
+const hashSkin = location.hash.slice(1);
+if (!S) { const c = newClass('Sample class', SAMPLE); S = { classes: [c], cur: c.id, skin: 'sticks', nameMode: 'full' }; firstVisit = true; }
+const cls = () => S.classes.find(c => c.id === S.cur) || S.classes[0];
+const byId = id => cls().roster.find(s => s.id === id);
+
+function normalize() {
+  const c = cls(); const ok = new Set(c.roster.filter(s => !s.absent).map(s => s.id)); const seen = new Set();
+  c.groups.forEach(g => g.members = g.members.filter(id => ok.has(id) && !seen.has(id) && seen.add(id)));
+}
+const present = () => cls().roster.filter(s => !s.absent);
+const unplaced = () => { const p = new Set(cls().groups.flatMap(g => g.members)); return present().filter(s => !p.has(s.id)); };
+
+/* ---------- group maths ---------- */
+function shuffle(a) { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [a[i], a[j]] = [a[j], a[i]]; } return a; }
+const pairKey = (a, b) => a < b ? a + '|' + b : b + '|' + a;
+function pairSet(groups) { const s = new Set(); groups.forEach(g => { for (let i = 0; i < g.length; i++) for (let j = i + 1; j < g.length; j++) s.add(pairKey(g[i], g[j])); }); return s; }
+
+function makeGroups(remembered) {
+  normalize();
+  const c = cls();
+  if (c.groups.length && remembered !== true) remember();
+  const locked = c.groups.filter(g => g.locked && g.members.length);
+  const lockedIds = new Set(locked.flatMap(g => g.members));
+  const pool = present().map(s => s.id).filter(id => !lockedIds.has(id));
+  const slots = Math.max(0, c.count - locked.length);
+  const take = Math.min(pool.length, slots * c.size);
+  const sizes = Array.from({ length: slots }, (_, i) => Math.floor(take / slots) + (i < take % slots ? 1 : 0));
+  // Remember what was on screen (one arrangement per day, the last five days) so partners
+  // from recent lessons are avoided too, the most recent ones most strongly.
+  const current = c.groups.filter(g => !g.locked).map(g => g.members.slice()).filter(g => g.length > 1);
+  if (current.length) {
+    const day = c.madeOn || today();
+    if (c.past[0] && c.past[0].day === day) c.past[0].groups = current; else c.past.unshift({ day, groups: current });
+    c.past.length = Math.min(c.past.length, 5);
+  }
+  const weight = new Map();
+  c.past.forEach((p, i) => pairSet(p.groups).forEach(k => weight.set(k, (weight.get(k) || 0) + (5 - i))));
+  const prev = c.past.length ? pairSet(c.past[0].groups) : new Set();
+  const inPool = new Set(pool);
+  const rules = ruleList(c).filter(r => inPool.has(r.a) && inPool.has(r.b));
+  let best = null, bestScore = Infinity, bestBroken = 0, bestRep = 0;
+  for (let t = 0; t < 500 && bestScore > 0; t++) {
+    const sh = shuffle(pool).slice(0, take); let i = 0;
+    const gs = sizes.map(n => sh.slice(i, i += n));
+    if (rules.length) repair(gs, rules);
+    const broken = brokenIn(gs, rules).length;
+    let rep = 0, w = 0;
+    gs.forEach(g => { for (let a = 0; a < g.length; a++) for (let b = a + 1; b < g.length; b++) { const k = pairKey(g[a], g[b]); if (prev.has(k)) rep++; w += weight.get(k) || 0; } });
+    const score = broken * 100000 + w;   // a broken seating rule outweighs any repeat
+    if (score < bestScore) { best = gs; bestScore = score; bestBroken = broken; bestRep = rep; }
+  }
+  best = best || [];
+  const out = []; let k = 0;
+  c.groups.forEach(g => {
+    if (g.locked && g.members.length) out.push(g);
+    else if (k < best.length) out.push({ id: g.id, name: g.name, locked: false, members: best[k++] });
+  });
+  while (k < best.length) out.push({ id: uid(), name: '', locked: false, members: best[k++] });
+  for (let x = out.length - 1; x >= 0 && out.length > Math.max(c.count, locked.length); x--) if (!out[x].locked && !out[x].members.length) out.splice(x, 1);
+  c.groups = out;
+  c.repeats = prev.size ? bestRep : null;
+  c.broken = bestBroken; c.madeOn = today();
+  save(); render(true);
+  if (bestBroken) toast(`${bestBroken} seating ${bestBroken === 1 ? 'rule' : 'rules'} couldn’t be met. Try bigger groups or fewer rules.`);
+}
+
+/* seating rules: keep two students apart, or together */
+function ruleList(c) { const ids = new Set(c.roster.map(x => x.id)); return (c.rules || []).filter(r => ids.has(r.a) && ids.has(r.b) && r.a !== r.b); }
+function brokenIn(gs, rules) {
+  const where = new Map(); gs.forEach((g, i) => g.forEach(id => where.set(id, i)));
+  return rules.filter(r => where.has(r.a) && where.has(r.b) && (r.type === 'apart' ? where.get(r.a) === where.get(r.b) : where.get(r.a) !== where.get(r.b)));
+}
+// swap students between groups (sizes stay the same) until the rules hold, or give up after a few passes
+function repair(gs, rules) {
+  const tied = new Set(rules.filter(r => r.type === 'together').flatMap(r => [r.a, r.b]));
+  for (let pass = 0; pass < 4; pass++) {
+    const where = new Map(); gs.forEach((g, i) => g.forEach(id => where.set(id, i)));
+    let changed = false;
+    for (const r of rules) {
+      if (!where.has(r.a) || !where.has(r.b)) continue;
+      const ga = where.get(r.a), gb = where.get(r.b);
+      let x = null, gx = null, mover = r.b, from = gb;
+      if (r.type === 'together' && ga !== gb) {
+        const cand = gs[ga].filter(id => id !== r.a && !tied.has(id));
+        if (!cand.length) continue;
+        x = cand[Math.random() * cand.length | 0]; gx = ga;
+      } else if (r.type === 'apart' && ga === gb && gs.length > 1) {
+        let o = Math.random() * (gs.length - 1) | 0; if (o >= ga) o++;
+        if (!gs[o].length) continue;
+        x = gs[o][Math.random() * gs[o].length | 0]; gx = o;
+      } else continue;
+      gs[gx][gs[gx].indexOf(x)] = mover; gs[from][gs[from].indexOf(mover)] = x;
+      where.set(mover, gx); where.set(x, from); changed = true;
+    }
+    if (!changed) break;
+  }
+}
+// a student who arrives late joins the smallest unlocked group that suits their rules
+function joinSmallest(c, id) {
+  const mine = ruleList(c).filter(r => r.a === id || r.b === id);
+  const score = g => g.members.length + mine.reduce((x, r) => {
+    const other = r.a === id ? r.b : r.a, has = g.members.includes(other);
+    return x + (r.type === 'apart' && has ? 100 : 0) - (r.type === 'together' && has ? 100 : 0);
+  }, 0);
+  const open = c.groups.filter(g => !g.locked); if (!open.length) return null;
+  const g = open.reduce((a, b) => score(b) < score(a) ? b : a);
+  g.members.push(id); return g;
+}
+
+/* ---------- render ---------- */
+const ICON = {
+  lock: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>',
+  unlock: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 7.6-1.7"/></svg>',
+  x: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>'
+};
+const esc = s => s.replace(/[&<>"]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
+const defaultName = i => {
+  if (S.groupNames === 'numbers') return `Group ${i + 1}`;
+  const pal = SKINS[S.skin], round = Math.floor(i / pal.length);
+  return `${pal[i % pal.length][3]} group${round ? ' ' + (round + 1) : ''}`;
+};
+const gName = (g, i) => g.name || defaultName(i);
+let picked = null;
+
+/* name display: full, first only, or first + last initial.
+   Shared first names get their last initial so two Ethans stay distinguishable. */
+const MODES = [['full', 'Full name'], ['first', 'First name'], ['initial', 'First + initial']];
+const splitName = n => { const p = n.trim().split(/\s+/); return { first: p[0], last: p.length > 1 ? p[p.length - 1] : '' }; };
+function shown(s) {
+  const mode = S.nameMode || 'full';
+  if (mode === 'full') return s.name;
+  const { first, last } = splitName(s.name);
+  const clash = cls().roster.some(o => o !== s && splitName(o.name).first.toLowerCase() === first.toLowerCase());
+  if (!last) return first;
+  return (mode === 'initial' || clash) ? `${first} ${last[0]}.` : first;
+}
+function memberHTML(s) {
+  return `<li class="m${picked === s.id ? ' picked' : ''}" data-id="${s.id}" tabindex="0" role="button" aria-label="${esc(shown(s))}. Press Enter to move.">${esc(shown(s))}</li>`;
+}
+
+function render(animate = false) {
+  normalize();
+  const c = cls();
+  const before = animate && !reduce ? snapshot() : null;
+  document.body.dataset.skin = S.skin;
+  document.querySelectorAll('.looks button').forEach(b => b.setAttribute('aria-pressed', b.dataset.skin === S.skin));
+
+  // class picker
+  $('#classSel').innerHTML = S.classes.map(k => `<option value="${k.id}"${k.id === c.id ? ' selected' : ''}>${esc(k.name)}</option>`).join('');
+
+  // roster
+  const abs = c.roster.filter(s => s.absent).length;
+  $('#namesHead').innerHTML = `Names <span class="count">${c.roster.length}${abs ? ` · ${abs} absent` : ''}</span>`;
+  $('#roster').innerHTML = c.roster.map(s => `<li><button data-id="${s.id}" aria-pressed="${s.absent}">${esc(s.name)}</button></li>`).join('');
+  if (!c.roster.length && $('#namesEdit').hidden) openEditor();
+
+  $('#gnames').innerHTML = [['colours', 'Colours'], ['numbers', 'Numbers']].map(([v, l]) => `<button role="radio" aria-checked="${(S.groupNames || 'colours') === v}" data-gn="${v}">${l}</button>`).join('');
+  const open = S.setupOpen !== false;
+  document.querySelector('.app').classList.toggle('closed', !open);
+  $('#setup').setAttribute('aria-expanded', open);
+  $('#modes').innerHTML = MODES.map(([v, l]) => `<button role="radio" aria-checked="${(S.nameMode || 'full') === v}" data-mode="${v}">${l}</button>`).join('');
+  // two decisions: how many groups, and the most students in each
+  if (c.count == null) c.count = Math.max(1, Math.ceil(present().length / (c.size || 4)));
+  const n = present().length, seats = c.count * c.size;
+  if (document.activeElement !== $('#gcOut')) $('#gcOut').value = c.count;
+  if (document.activeElement !== $('#gsOut')) $('#gsOut').value = c.size;
+  $('#gcOut').max = Math.max(1, n);
+  document.querySelector('[data-k="count"][data-d="-1"]').disabled = c.count <= 1;
+  document.querySelector('[data-k="count"][data-d="1"]').disabled = c.count >= Math.max(1, n);
+  document.querySelector('[data-k="size"][data-d="-1"]').disabled = c.size <= 1;
+  document.querySelector('[data-k="size"][data-d="1"]').disabled = c.size >= 12;
+  const fit = $('#fit'), need = Math.ceil(n / c.size);
+  if (!n) { fit.className = 'fit'; fit.textContent = 'Add names to begin.'; }
+  else if (seats >= n) {
+    const lo = Math.floor(n / c.count), hi = Math.ceil(n / c.count);
+    fit.className = 'fit';
+    fit.innerHTML = `<b>Everyone fits.</b> ${n} students in ${c.count} ${c.count === 1 ? 'group' : 'groups'} of ${lo === hi ? lo : lo + ' or ' + hi}.`;
+  } else {
+    const fitSize = Math.ceil(n / c.count);
+    fit.className = 'fit short';
+    fit.innerHTML = `<b>${n - seats} ${n - seats === 1 ? 'student has' : 'students have'} no place.</b> ${c.count} × ${c.size} = ${seats} places for ${n} students.<br>
+      <button class="btn" data-fix="count" data-v="${need}">Use ${need} groups</button> ${fitSize <= 12 ? `<button class="btn" data-fix="size" data-v="${fitSize}">Allow ${fitSize} per group</button>` : ''}`;
+  }
+  $('#makeLabel').textContent = c.groups.length ? 'Shuffle again' : 'Make groups';
+
+  // title bar
+  const placed = c.groups.reduce((a, g) => a + g.members.length, 0);
+  $('#title').textContent = c.groups.length ? `${c.name}` : `${c.name}`;
+  let note = '';
+  if (c.groups.length) {
+    note = `${c.groups.length} groups · ${placed} students`;
+    if (c.repeats === 0) note += ' · no one repeats a partner from last time';
+    else if (c.repeats > 0) note += ` · ${c.repeats} ${c.repeats === 1 ? 'pair' : 'pairs'} repeat from last time`;
+  } else note = `${present().length} students ready`;
+  $('#note').textContent = note;
+
+  // tray
+  const un = unplaced();
+  $('#trayWrap').hidden = !un.length;
+  $('#trayTitle').textContent = c.groups.length ? 'Not in a group' : 'Everyone';
+  $('#trayCount').textContent = un.length;
+  $('#tray').innerHTML = un.map(memberHTML).join('');
+
+  // groups
+  const pal = SKINS[S.skin];
+  $('#groups').innerHTML = c.groups.map((g, i) => {
+    const [fill, text, line] = pal[i % pal.length];
+    return `<section class="group${g.locked ? ' locked' : ''}" data-gid="${g.id}" style="--fill:${fill};--text:${text};--line:${line}">
+      <header>
+        <svg class="gshape" viewBox="0 0 24 24" aria-hidden="true">${SHAPES[i % SHAPES.length]}</svg>
+        <input class="gname" value="${esc(gName(g, i))}" aria-label="Group name" data-gid="${g.id}">
+        <span class="gcount">${g.members.length}</span>
+        <button class="icon lock" data-gid="${g.id}" aria-pressed="${!!g.locked}" title="${g.locked ? 'Locked: kept when you shuffle' : 'Lock this group'}" aria-label="Lock ${esc(gName(g, i))}">${g.locked ? ICON.lock : ICON.unlock}</button>
+        ${g.members.length ? '' : `<button class="icon del" data-gid="${g.id}" title="Remove group" aria-label="Remove ${esc(gName(g, i))}">${ICON.x}</button>`}
+      </header>
+      <ul class="drop" data-gid="${g.id}">${g.members.map(id => memberHTML(byId(id))).join('')}</ul>
+      <button class="btn movehere" data-gid="${g.id}">Move here</button>
+    </section>`;
+  }).join('') + (c.groups.length ? `<button class="addgroup" id="addGroup">+ Empty group</button>` : '');
+
+  // seating rules (only in the setup panel)
+  c.rules = ruleList(c);
+  $('#rulesHead').innerHTML = `Seating rules${c.rules.length ? ` <span class="count">${c.rules.length}</span>` : ''}`;
+  const live = brokenIn(c.groups.map(g => g.members), c.rules);
+  $('#rules').innerHTML = c.rules.map((r, i) => `<li class="${r.type}"><span><b>${esc(byId(r.a).name)}</b> and <b>${esc(byId(r.b).name)}</b></span>
+    <span class="rtype">${r.type === 'apart' ? 'Apart' : 'Together'}${live.includes(r) ? ' · <em>not met</em>' : ''}</span>
+    <button class="icon rdel" data-r="${i}" aria-label="Remove this rule">${ICON.x}</button></li>`).join('');
+  const opts = '<option value="">Choose a student</option>' + [...c.roster].sort((a, b) => a.name.localeCompare(b.name)).map(x => `<option value="${x.id}">${esc(x.name)}</option>`).join('');
+  ['#ruleA', '#ruleB'].forEach(sel => { const el = $(sel), v = el.value; el.innerHTML = opts; el.value = c.roster.some(x => x.id === v) ? v : ''; });
+
+  $('#undo').disabled = !hist.some(h => h.cid === S.cur);
+  fitPresent();
+  if (before) flip(before, animate === true);
+}
+
+/* Present: try every column count and keep the one that gives the biggest names
+   with every group on one screen and no name cut off. */
+function fitPresent() {
+  const grid = $('#groups'), body = document.body;
+  if (!body.classList.contains('present')) { grid.style.gridTemplateColumns = ''; body.style.removeProperty('--name-size'); return; }
+  const n = grid.querySelectorAll('.group').length; if (!n) return;
+  const fits = () => document.documentElement.scrollHeight <= innerHeight + 1 &&
+    [...grid.querySelectorAll('.m, .gname')].every(m => m.scrollWidth <= m.clientWidth + 1);
+  const tries = [];
+  const apply = (c, size) => { grid.style.gridTemplateColumns = `repeat(${c}, minmax(0, 1fr))`; body.style.setProperty('--name-size', size + 'px'); };
+  for (let c = 1; c <= Math.min(n, 6); c++) {
+    let lo = 12, hi = 64;
+    while (lo < hi) { const mid = Math.ceil((lo + hi) / 2); apply(c, mid); if (fits()) lo = mid; else hi = mid - 1; }
+    apply(c, lo); tries.push({ c, size: lo, fill: grid.getBoundingClientRect().bottom / innerHeight, ok: fits() });
+  }
+  // nearly-as-big names that fill the screen beat one long strip with an empty bottom
+  const good = tries.filter(t => t.ok).length ? tries.filter(t => t.ok) : tries;
+  const top = Math.max(...good.map(t => t.size));
+  const best = good.filter(t => t.size >= top * 0.88).sort((a, b) => b.fill - a.fill || b.size - a.size)[0];
+  grid.style.gridTemplateColumns = `repeat(${best.c}, minmax(0, 1fr))`;
+  body.style.setProperty('--name-size', best.size + 'px');
+}
+let rz; addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(fitPresent, 120); });
+
+/* FLIP: slide names from where they were */
+function snapshot() { const m = new Map(); document.querySelectorAll('.m').forEach(el => m.set(el.dataset.id, el.getBoundingClientRect())); return m; }
+function flip(before, stagger) {
+  let i = 0;
+  document.querySelectorAll('.m').forEach(el => {
+    const a = before.get(el.dataset.id), b = el.getBoundingClientRect();
+    const slow = document.body.classList.contains('present');
+    const delay = stagger ? (i++ % 40) * (slow ? 70 : 18) : 0;
+    if (!a) { el.animate([{ opacity: 0, transform: 'translateY(16px)' }, { opacity: 1, transform: 'none' }], { duration: 320, delay, easing: 'cubic-bezier(.2,.7,.2,1)', fill: 'backwards' }); return; }
+    const dx = a.left - b.left, dy = a.top - b.top;
+    if (Math.abs(dx) + Math.abs(dy) < 1) return;
+    el.animate([{ transform: `translate(${dx}px,${dy}px)` }, { transform: 'none' }], { duration: stagger ? (slow ? 700 : 520) : 260, delay, easing: 'cubic-bezier(.2,.7,.2,1)', fill: 'backwards' });
+  });
+}
+
+/* ---------- undo: every change to the groups can be taken back ---------- */
+const hist = [];
+function remember() {
+  const c = cls();
+  hist.push({ cid: c.id, groups: JSON.parse(JSON.stringify(c.groups)), count: c.count, size: c.size, repeats: c.repeats,
+             past: JSON.parse(JSON.stringify(c.past)), madeOn: c.madeOn, absent: c.roster.filter(x => x.absent).map(x => x.id) });
+  if (hist.length > 40) hist.shift();
+}
+function undo() {
+  let i = hist.length - 1; while (i >= 0 && hist[i].cid !== S.cur) i--;
+  if (i < 0) return;
+  const h = hist.splice(i, 1)[0], c = cls();
+  const before = reduce ? null : snapshot();
+  c.groups = h.groups; c.count = h.count; if (h.size) c.size = h.size; c.repeats = h.repeats;
+  if (h.past) { c.past = h.past; c.madeOn = h.madeOn; }
+  if (h.absent) { const a = new Set(h.absent); c.roster.forEach(x => x.absent = a.has(x.id)); }
+  save(); render(); if (before) flip(before, false); toast('Undone');
+}
+
+/* ---------- moving names ---------- */
+function moveTo(id, gid, index) {
+  remember();
+  const c = cls();
+  c.groups.forEach(g => g.members = g.members.filter(m => m !== id));
+  if (gid !== 'tray') {
+    const g = c.groups.find(g => g.id === gid);
+    if (g) { if (index == null || index > g.members.length) index = g.members.length; g.members.splice(index, 0, id); }
+  }
+  c.repeats = null;
+  save();
+}
+
+let drag = null;
+document.addEventListener('pointerdown', e => {
+  const el = e.target.closest('.m'); if (!el || e.button !== 0) return;
+  drag = { el, id: el.dataset.id, x: e.clientX, y: e.clientY, on: false, touch: e.pointerType !== 'mouse', armed: e.pointerType === 'mouse' };
+  if (drag.touch) {
+    const d = drag;
+    d.timer = setTimeout(() => { if (drag !== d) return; d.armed = true; el.classList.add('armed'); if (navigator.vibrate) navigator.vibrate(12); }, 220);
+  } else el.setPointerCapture(e.pointerId);
+});
+// once a touch drag has started, stop the page from scrolling under the finger
+document.addEventListener('touchmove', e => { if (drag && drag.armed) e.preventDefault(); }, { passive: false });
+document.addEventListener('contextmenu', e => { if (e.target.closest && e.target.closest('.m')) e.preventDefault(); });
+document.addEventListener('pointermove', e => {
+  if (!drag) return;
+  if (!drag.on) {
+    const moved = Math.hypot(e.clientX - drag.x, e.clientY - drag.y);
+    if (!drag.armed) { if (moved > 8) { clearTimeout(drag.timer); drag = null; } return; } // a swipe: let the page scroll
+    if (moved < 6) return;
+    if (drag.touch) try { drag.el.setPointerCapture(e.pointerId); } catch (err) {}
+    const r = drag.el.getBoundingClientRect();
+    drag.on = true; drag.dx = drag.x - r.left; drag.dy = drag.y - r.top;
+    drag.ghost = drag.el.cloneNode(true); drag.ghost.classList.add('ghost');
+    const cs = getComputedStyle(drag.el.closest('.group, .tray') || document.body);
+    ['--fill', '--text', '--line'].forEach(v => drag.ghost.style.setProperty(v, getComputedStyle(drag.el).getPropertyValue(v)));
+    drag.ghost.style.width = r.width + 'px'; drag.ghost.style.height = r.height + 'px';
+    document.body.appendChild(drag.ghost);
+    drag.ph = document.createElement('li'); drag.ph.className = 'ph';
+    drag.ph.style.height = r.height + 'px';
+    drag.el.after(drag.ph); drag.el.classList.add('lifted'); drag.el.style.display = 'none';
+  }
+  drag.ghost.style.transform = `translate(${e.clientX - drag.dx}px, ${e.clientY - drag.dy}px) rotate(-2deg)`;
+  const under = document.elementFromPoint(e.clientX, e.clientY);
+  const grp = under && under.closest('.group');
+  const list = under && (under.closest('.drop') || (grp && grp.querySelector('.drop')));
+  document.querySelectorAll('.group.over').forEach(g => g.classList.remove('over'));
+  if (!list) return;
+  if (grp && list.dataset.gid !== 'tray') grp.classList.add('over');
+  const kids = [...list.querySelectorAll('.m:not(.lifted)')];
+  const horiz = getComputedStyle(list).display === 'grid' || getComputedStyle(list).flexDirection === 'row';
+  let near = null, nd = Infinity;
+  kids.forEach(k => { const r = k.getBoundingClientRect(); const d = Math.hypot(e.clientX - (r.left + r.width / 2), e.clientY - (r.top + r.height / 2)); if (d < nd) { nd = d; near = k; } });
+  if (!near) list.appendChild(drag.ph);
+  else { const r = near.getBoundingClientRect(); const before = horiz ? e.clientX < r.left + r.width / 2 : e.clientY < r.top + r.height / 2; before ? near.before(drag.ph) : near.after(drag.ph); }
+});
+function endDrag(e, cancel) {
+  if (!drag) return;
+  const d = drag; drag = null;
+  clearTimeout(d.timer); d.el.classList.remove('armed');
+  document.querySelectorAll('.group.over').forEach(g => g.classList.remove('over'));
+  if (!d.on) {
+    if (cancel) return;
+    // a name is already picked and this one sits in another group: put the picked name here
+    const list = d.el.closest('.drop');
+    if (picked && picked !== d.id && list && list.dataset.gid !== groupOf(picked)) {
+      placePicked(list.dataset.gid, [...list.querySelectorAll('.m')].indexOf(d.el)); return;
+    }
+    pick(d.id); return;
+  }
+  const list = d.ph.parentElement;
+  const before = snapshot();
+  // place the ghost's position as the "from" rect so the name settles from where it was dropped
+  before.set(d.id, d.ghost.getBoundingClientRect());
+  d.ghost.remove();
+  if (!cancel && list) {
+    const idx = [...list.children].filter(k => k.classList.contains('m') && !k.classList.contains('lifted') || k === d.ph).indexOf(d.ph);
+    moveTo(d.id, list.dataset.gid, idx);
+  }
+  picked = null; document.body.classList.remove('picking');
+  render(); if (!reduce) flip(before, false);
+}
+document.addEventListener('pointerup', e => endDrag(e, false));
+document.addEventListener('pointercancel', e => endDrag(e, true));
+
+/* click / keyboard: pick a name, then click a group (keyboard: Tab to its "Move here") */
+const groupOf = id => (cls().groups.find(g => g.members.includes(id)) || { id: 'tray' }).id;
+function placePicked(gid, index) {
+  const before = reduce ? null : snapshot(), who = picked;
+  moveTo(who, gid, index);
+  picked = null; document.body.classList.remove('picking');
+  render(); if (before) flip(before, false);
+}
+function pick(id) {
+  picked = picked === id ? null : id;
+  document.body.classList.toggle('picking', !!picked);
+  document.querySelectorAll('.m').forEach(m => m.classList.toggle('picked', m.dataset.id === picked));
+  if (picked) toast(`Moving ${shown(byId(id))}: click the group they should join (Esc cancels)`);
+}
+document.addEventListener('keydown', e => {
+  const m = e.target.closest && e.target.closest('.m');
+  if (m && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); pick(m.dataset.id); const b = document.querySelector('.movehere'); }
+  if (e.key === 'Escape') {
+    if (picked) { picked = null; document.body.classList.remove('picking'); document.querySelectorAll('.m.picked').forEach(x => x.classList.remove('picked')); }
+    if (document.body.classList.contains('present')) setPresent(false);
+  }
+});
+
+/* ---------- the two decisions: changing either one re-deals the groups at once ---------- */
+function setPlan(k, v) {
+  const c = cls();
+  v = Math.round(+v);
+  if (!Number.isFinite(v)) { render(); return; }
+  v = k === 'count' ? Math.min(Math.max(1, present().length), Math.max(1, v)) : Math.min(12, Math.max(1, v));
+  if (c[k] === v) { render(); return; }
+  const redeal = c.groups.length && present().length;
+  if (redeal) remember();          // undo brings back the old numbers and the old groups together
+  // The two numbers are linked so every press visibly changes the groups and everyone keeps a place:
+  // a new group size sets how many groups are needed; fewer groups raise the size if students would not fit.
+  const n = present().length;
+  c[k] = v;
+  if (k === 'size' && n) c.count = Math.min(n, Math.max(1, Math.ceil(n / v)));
+  if (k === 'count' && n && c.count * c.size < n) c.size = Math.min(12, Math.ceil(n / c.count));
+  save();
+  if (redeal) makeGroups(true); else render();
+  if (n) {
+    const lo = Math.floor(Math.min(n, c.count * c.size) / c.count), hi = Math.ceil(Math.min(n, c.count * c.size) / c.count);
+    toast(`${c.count} ${c.count === 1 ? 'group' : 'groups'} of ${lo === hi ? lo : lo + ' or ' + hi}${redeal && c.broken ? ` · ${c.broken} seating ${c.broken === 1 ? 'rule' : 'rules'} not met` : ''}`);
+  }
+}
+['#gcOut', '#gsOut'].forEach(sel => {
+  const el = $(sel), k = sel === '#gcOut' ? 'count' : 'size';
+  el.addEventListener('change', () => setPlan(k, el.value));
+  el.addEventListener('keydown', e => { if (e.key === 'Enter') el.blur(); });
+  el.addEventListener('focus', () => el.select());
+});
+
+/* ---------- controls ---------- */
+document.addEventListener('click', e => {
+  const t = e.target;
+  const look = t.closest('.looks button'); if (look) { S.skin = look.dataset.skin; save(); render(); return; }
+  const r = t.closest('#roster button');
+  if (r) {
+    const c = cls(), s = byId(r.dataset.id);
+    if (c.groups.length) remember();
+    s.absent = !s.absent;
+    normalize();
+    const g =!s.absent && c.groups.length ? joinSmallest(c, s.id) : null;
+    save(); render();
+    if (g) toast(`${shown(s)} joined ${gName(g, c.groups.indexOf(g))}`);
+    return;
+  }
+  const ra = t.closest('[data-rule]');
+  if (ra) {
+    const c = cls(), a = $('#ruleA').value, b = $('#ruleB').value;
+    if (!a || !b || a === b) { toast('Choose two different students first'); return; }
+    c.rules = c.rules.filter(x => pairKey(x.a, x.b) !== pairKey(a, b));
+    const rule = { a, b, type: ra.dataset.rule }; c.rules.push(rule);
+    $('#ruleA').value = ''; $('#ruleB').value = '';
+    save(); render();
+    toast(c.groups.length && brokenIn(c.groups.map(g => g.members), [rule]).length ? 'Rule saved. Press Shuffle to apply it.' : 'Rule saved');
+    return;
+  }
+  const rd = t.closest('.rdel'); if (rd) { cls().rules.splice(+rd.dataset.r, 1); save(); render(); toast('Rule removed'); return; }
+  const gn = t.closest('#gnames button'); if (gn) { S.groupNames = gn.dataset.gn; save(); render(); return; }
+  if (t.closest('#setup')) { S.setupOpen = S.setupOpen === false; save(); render(); return; }
+  const md = t.closest('#modes button'); if (md) { S.nameMode = md.dataset.mode; save(); render(); return; }
+  const st = t.closest('.stepper button');
+  if (st) { const c = cls(); setPlan(st.dataset.k, (st.dataset.k === 'count' ? c.count : c.size) + +st.dataset.d); return; }
+  const fx = t.closest('[data-fix]'); if (fx) { setPlan(fx.dataset.fix, +fx.dataset.v); return; }
+  const mh = t.closest('.movehere');
+  if (mh && picked) { placePicked(mh.dataset.gid); return; }
+  if (picked && !t.closest('.m, .gname, .icon')) {
+    const grp = t.closest('.group'), list = grp && grp.querySelector('.drop');
+    if (list && list.dataset.gid !== groupOf(picked)) { placePicked(list.dataset.gid); return; }
+  }
+  const lk = t.closest('.icon.lock');
+  if (lk) { remember(); const g = cls().groups.find(g => g.id === lk.dataset.gid); g.locked = !g.locked; save(); render(); toast(g.locked ? 'Locked: this group stays together when you shuffle' : 'Unlocked'); return; }
+  const dl = t.closest('.icon.del');
+  if (dl) { remember(); const c = cls(); c.groups = c.groups.filter(g => g.id !== dl.dataset.gid); c.count = Math.max(1, c.groups.length); save(); render(); return; }
+  if (t.closest('#addGroup')) { remember(); cls().count = cls().groups.length + 1; cls().groups.push({ id: uid(), name: '', locked: false, members: [] }); save(); render(); return; }
+});
+$('#groups').addEventListener('change', e => {
+  if (!e.target.classList.contains('gname')) return;
+  const c = cls(); const i = c.groups.findIndex(g => g.id === e.target.dataset.gid);
+  const v = e.target.value.trim(); c.groups[i].name = (v && v !== defaultName(i)) ? v : ''; save(); render();
+});
+$('#groups').addEventListener('keydown', e => { if (e.target.classList.contains('gname') && e.key === 'Enter') e.target.blur(); });
+
+$('#make').addEventListener('click', () => {
+  if (!present().length) { toast('Add some names first'); openEditor(); return; }
+  S.setupOpen = false; makeGroups();
+});
+$('#reshuffle2').addEventListener('click', makeGroups);
+$('#undo').addEventListener('click', undo);
+document.addEventListener('keydown', e => {
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && !e.shiftKey && !/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) { e.preventDefault(); undo(); }
+});
+
+$('#classSel').addEventListener('change', e => { S.cur = e.target.value; closeEditor(); save(); render(); });
+$('#newClass').addEventListener('click', () => {
+  const c = newClass(`Class ${S.classes.length + 1}`); S.classes.push(c); S.cur = c.id; save(); render(); openEditor();
+});
+$('#renameClass').addEventListener('click', () => {
+  const sel = $('#classSel'); const c = cls();
+  const inp = document.createElement('input'); inp.className = 'text'; inp.value = c.name; inp.setAttribute('aria-label', 'Class name');
+  sel.replaceWith(inp); inp.focus(); inp.select();
+  const done = () => { c.name = inp.value.trim() || c.name; inp.replaceWith(sel); save(); render(); };
+  inp.addEventListener('blur', done, { once: true });
+  inp.addEventListener('keydown', e => { if (e.key === 'Enter') inp.blur(); });
+});
+let delArmed = null;
+$('#delClass').addEventListener('click', e => {
+  const b = e.currentTarget;
+  if (!delArmed) { b.textContent = 'Delete this class?'; b.classList.add('danger'); delArmed = setTimeout(() => { b.textContent = 'Delete'; b.classList.remove('danger'); delArmed = null; }, 3000); return; }
+  clearTimeout(delArmed); delArmed = null; b.textContent = 'Delete'; b.classList.remove('danger');
+  S.classes = S.classes.filter(c => c.id !== S.cur);
+  if (!S.classes.length) S.classes.push(newClass('Class 1'));
+  S.cur = S.classes[0].id; save(); render();
+});
+
+/* names editor
+   One name per line. School exports ("Huang, Ethan") become "Ethan Huang"; spreadsheet rows
+   (cells separated by tabs) become one name; a header line like "Student name" is skipped.
+   A single line of names separated by commas or semicolons still works. */
+function parseNames(text) {
+  // Pasted lists bring junk with them. PowerSchool and similar tools copy whole table rows:
+  // "Chang, Albert" plus other columns (grade, counts, "-" for empty), either tab-separated
+  // or one cell per line. Keep only what looks like a name.
+  const hasLetter = x => /\p{L}/u.test(x);
+  const cleanWord = w => w.replace(/^[^\p{L}]+|[^\p{L}]+$/gu, '');
+  const cleanName = n => n.split(/\s+/).filter(w => !/[\d@]/.test(w)).map(cleanWord).filter(Boolean).join(' ');
+  const oneComma = c => (c.match(/,/g) || []).length === 1 && c.split(',').every(hasLetter);
+  const HEADER = /^(students?|student names?|names?|first|last|full|surname|first name|last name|full name|last,? first|grade|grade level|gender|sex|id|student (number|id)|#|absences?|tardies|tardy|attendance|period|section|course|teacher|room|homeroom|email|e-?mail|age|dob|birth ?date|house|status)$/i;
+  let skipped = 0; const left = [];
+  let rows = text.split(/[\r\n]+/).filter(l => { if (hasLetter(l)) return true; if (l.trim()) skipped++; return false; })
+    .map(l => l.split('\t').map(x => x.trim()).filter(hasLetter));
+  // a header row: every lettered cell is a column title
+  if (rows.length > 1 && rows[0].every(c => HEADER.test(c.replace(/[:]/g, '').trim()))) rows.shift();
+  const commaRows = rows.filter(r => r.some(oneComma)).length;
+  const lastFirst = rows.length > 1 && commaRows >= Math.max(2, rows.length * .3);
+  let names;
+  if (lastFirst) {
+    // the name is the cell with the comma; rows or lines without one are other columns
+    names = rows.map(r => {
+      const cell = r.find(oneComma); if (!cell) { skipped++; left.push(r.join(' ')); return null; }
+      const [last, first] = cell.split(',').map(cleanName); return first ? `${first} ${last}` : last;
+    }).filter(n => n !== null);
+  } else names = rows.flatMap(r => r.join(' ').split(/[,;]+/)).map(raw => { const n = cleanName(raw); if (!n && raw.trim()) left.push(raw.trim()); return n; });
+  names = names.map(n => n.trim()).filter(n => { if (n) return true; skipped++; return false; });
+  // left: entries with letters that were left out (a teacher may want one back); the rest is numbers and dashes
+  return { names, skipped, left: [...new Set(left.map(x => x.replace(/\s+/g, ' ')))], junk: skipped - left.length };
+}
+$('#swapNames').addEventListener('click', () => {
+  const box = $('#namesBox');
+  box.value = box.value.split(/\r?\n/).map(l => { const w = l.trim().split(/\s+/); return w.length > 1 && !l.includes(',') ? [...w.slice(1), w[0]].join(' ') : l; }).join('\n');
+  toast('Moved the first word of each name to the end');
+});
+function openEditor() { $('#namesBox').value = cls().roster.map(s => s.name).join('\n'); pv.out.clear(); pv.keep.clear(); renderPreview(); $('#namesView').hidden = true; $('#namesEdit').hidden = false; $('#editNames').hidden = true; }
+function closeEditor() { $('#namesView').hidden = false; $('#namesEdit').hidden = true; $('#editNames').hidden = false; }
+$('#editNames').addEventListener('click', () => { openEditor(); $('#namesBox').focus(); });
+$('#cancelNames').addEventListener('click', closeEditor);
+/* live preview: what will be saved, and what was left out. Tap a name to move it across. */
+const pv = { out: new Set(), keep: new Set() };
+function previewList() {
+  const parsed = parseNames($('#namesBox').value), seen = new Set();
+  const add = n => !seen.has(n.toLowerCase()) && seen.add(n.toLowerCase());
+  const names = parsed.names.filter(n => !pv.out.has(n)).filter(add);
+  const kept = parsed.left.filter(x => pv.keep.has(x)).map(x => x.replace(/^[^\p{L}]+|[^\p{L}]+$/gu, '') || x).filter(add);
+  const dupes = parsed.names.filter(n => !pv.out.has(n)).length - names.length;
+  const left = parsed.left.filter(x => !pv.keep.has(x)).concat([...new Set(parsed.names.filter(n => pv.out.has(n)))]);
+  return { names: names.concat(kept), dupes, left, junk: parsed.junk, keptRaw: parsed.left.filter(x => pv.keep.has(x)) };
+}
+function renderPreview() {
+  const box = $('#preview'), v = previewList();
+  if (!$('#namesBox').value.trim()) { box.innerHTML = ''; return; }
+  const chip = (n, k) => `<li><button data-${k}="${esc(n)}" title="${k === 'pvout' ? 'Leave out' : 'Put back'}">${esc(n)}</button></li>`;
+  box.innerHTML = `<p class="found"><b>${v.names.length} ${v.names.length === 1 ? 'student' : 'students'} found</b>${v.dupes ? ` · ${v.dupes} repeated ${v.dupes === 1 ? 'name' : 'names'} removed` : ''}</p>
+    <ul class="roster">${v.names.map(n => chip(n, v.keptRaw.length && !parseNames($('#namesBox').value).names.includes(n) ? 'pvkept' : 'pvout')).join('')}</ul>
+    ${v.left.length || v.junk ? `<p class="hint">Left out${v.junk ? `: ${v.junk} ${v.junk === 1 ? 'number or dash' : 'numbers, dashes or blanks'}` : ''}${v.left.length ? `${v.junk ? ', and these' : ''}. Tap one to put it back.` : '.'}</p>
+    <ul class="roster left" style="margin-top:6px">${v.left.map(n => chip(n, 'pvin')).join('')}</ul>` : ''}
+    <p class="hint">Tap a found name to leave it out.</p>`;
+}
+let pvt; $('#namesBox').addEventListener('input', () => { clearTimeout(pvt); pvt = setTimeout(renderPreview, 120); });
+$('#preview').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  const parsed = parseNames($('#namesBox').value);
+  if (b.dataset.pvout != null) pv.out.add(b.dataset.pvout);
+  if (b.dataset.pvin != null) { const x = b.dataset.pvin; if (parsed.left.includes(x)) pv.keep.add(x); else pv.out.delete(x); }
+  if (b.dataset.pvkept != null) { const raw = parsed.left.find(x => (x.replace(/^[^\p{L}]+|[^\p{L}]+$/gu, '') || x) === b.dataset.pvkept); if (raw) pv.keep.delete(raw); }
+  renderPreview();
+});
+$('#saveNames').addEventListener('click', () => {
+  const c = cls();
+  const v = previewList(), names = v.names, dupes = v.dupes;
+  const parsed = { skipped: v.left.length + v.junk };
+  const old = new Map(c.roster.map(s => [s.name.toLowerCase(), s]));
+  c.roster = names.map(n => old.get(n.toLowerCase()) || { id: uid(), name: n, absent: false });
+  if (!c.groups.length) c.count = Math.max(1, Math.ceil(names.length / c.size));
+  closeEditor(); save(); render();
+  const extra = [parsed.skipped && `${parsed.skipped} ${parsed.skipped === 1 ? 'entry' : 'entries'} left out`, dupes && `${dupes} repeated ${dupes === 1 ? 'name' : 'names'} removed`].filter(Boolean);
+  toast(`${names.length} names saved${extra.length ? ' · ' + extra.join(' · ') : ''}`);
+});
+
+/* class file: move classes between computers (nothing leaves the computer otherwise) */
+$('#saveFile').addEventListener('click', () => {
+  const data = JSON.stringify({ app: 'group-shuffle', version: 1, saved: new Date().toISOString(), classes: S.classes }, null, 1);
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([data], { type: 'application/json' }));
+  a.download = `group-shuffle-classes-${today()}.json`;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  toast(`${S.classes.length} ${S.classes.length === 1 ? 'class' : 'classes'} saved to your Downloads folder`);
+});
+$('#openFile').addEventListener('click', () => $('#fileIn').click());
+$('#fileIn').addEventListener('change', async e => {
+  const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+  try {
+    const d = JSON.parse(await f.text());
+    const list = (d && Array.isArray(d.classes) ? d.classes : []).filter(k => k && typeof k === 'object' && Array.isArray(k.roster)).map(fixClass);
+    if (!list.length) throw new Error('empty');
+    list.forEach(k => { const i = S.classes.findIndex(x => x.id === k.id); if (i >= 0) S.classes[i] = k; else S.classes.push(k); });
+    S.cur = list[0].id; closeEditor(); save(); render();
+    toast(`Opened ${list.length} ${list.length === 1 ? 'class' : 'classes'}`);
+  } catch (err) { toast('That isn’t a Group Shuffle class file'); }
+});
+
+/* present, copy, print */
+function setPresent(on) {
+  document.body.classList.toggle('present', on);
+  fitPresent();
+  try {   // full screen is a bonus; if the browser says no, Present still works in the window
+    const r = on && document.documentElement.requestFullscreen ? document.documentElement.requestFullscreen() : (!on && document.fullscreenElement ? document.exitFullscreen() : null);
+    if (r && r.catch) r.catch(() => {});
+  } catch (e) {}
+}
+$('#present').addEventListener('click', () => setPresent(true));
+$('#exitPresent').addEventListener('click', () => setPresent(false));
+document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement) document.body.classList.remove('present'); fitPresent(); });
+$('#copy').addEventListener('click', async () => {
+  const c = cls();
+  const txt = c.groups.map((g, i) => `${gName(g, i)}: ${g.members.map(id => shown(byId(id))).join(', ')}`).join('\n');
+  try { await navigator.clipboard.writeText(txt || 'No groups yet'); toast('Groups copied'); }
+  catch (e) { toast('Copy was blocked by the browser'); }
+});
+$('#print').addEventListener('click', () => window.print());
+
+let tt; function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(tt); tt = setTimeout(() => t.classList.remove('show'), Math.max(2200, msg.length * 55)); }
+
+/* the logo goes back to the start screen: setup open, nothing half-done, top of the page */
+$('.home').addEventListener('click', e => {
+  e.preventDefault();
+  if (document.body.classList.contains('present')) setPresent(false);
+  picked = null; document.body.classList.remove('picking');
+  if (!$('#namesEdit').hidden && cls().roster.length) closeEditor();
+  S.setupOpen = true; $('#more').open = false; save(); render();
+  window.scrollTo({ top: 0, behavior: reduce ? 'auto' : 'smooth' }); $('#aside').scrollTop = 0;
+});
+$('#more').open = !!S.moreOpen;
+$('#more').addEventListener('toggle', () => { S.moreOpen = $('#more').open; save(); });
+if (SKINS[hashSkin]) S.skin = hashSkin;
+if (firstVisit) makeGroups(); else render();
+})();
+</script>
+</body>
+</html>
